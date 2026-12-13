@@ -94,6 +94,47 @@ def compose_pair(
     return post
 
 
+def compose_single(
+    text: str,
+    outlet: str,
+    reading,
+    link: str,
+) -> str | None:
+    """Draft a Mastodon post about ONE headline, read in isolation.
+
+    Voice contract: describe what the sentence does to the reader's attention,
+    quote the words that produce it, and stop. No outlet characterisation, no
+    accusation, no comparison to any other headline or corpus.
+    """
+    if not reading.person_detail_terms:
+        return None
+    if reading.obfuscation_index == 0 and not reading.agent_hedged:
+        return None
+
+    terms = ", ".join(f'"{t}"' for t in reading.person_detail_terms)
+    flags = ", ".join(f.replace("_", " ") for f in reading.obfuscation_flags)
+    owner = "the suspect" if reading.detail_subject == "suspect" else reading.detail_subject
+
+    if reading.obfuscation_index:
+        responsibility = f"and the agent is {flags}"
+    else:
+        responsibility = "and leaves responsibility hedged rather than asserted"
+
+    body = (
+        f'"{text}"\n\n'
+        f"This headline spends {reading.person_detail_words} words on {owner}'s "
+        f"ordinary life ({terms}) {responsibility}.\n"
+        f"Read in isolation, the story is about a person's character, not an act.\n"
+        f"Method: {link}"
+    )
+    if len(body) > MASTODON_CHAR_LIMIT:
+        raise ValueError(
+            f"composed post exceeds {MASTODON_CHAR_LIMIT} chars ({len(body)}); "
+            f"refusing to truncate the headline"
+        )
+    return body
+
+
 def compose(score: HeadlineScore) -> str:
     """Single-headline compose is internal until v2 (v1 surface is pairs)."""
     raise NotImplementedError("v1 publishes pairs only; single-score compose arrives with baselines")

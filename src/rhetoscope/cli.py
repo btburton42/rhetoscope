@@ -104,7 +104,6 @@ def cmd_baseline(args: argparse.Namespace) -> int:
 
 def cmd_scan(args: argparse.Namespace) -> int:
     from .ingest import IngestError, dedupe, fetch_feed, load_outlets
-    from .scan import run_scan
 
     outlets, baseline = load_outlets(_repo_file("config/feeds.yaml"))
     headlines = []
@@ -119,6 +118,37 @@ def cmd_scan(args: argparse.Namespace) -> int:
     headlines = dedupe(headlines)
     print(f"  {len(headlines)} unique headlines across {len(outlets)} outlets + baseline",
           file=sys.stderr)
+
+    if args.mode == "paired":
+        return _scan_paired(args, headlines)
+    return _scan_isolated(args, headlines)
+
+
+def _scan_isolated(args: argparse.Namespace, headlines: list) -> int:
+    """Default mode: each headline read alone, no corpus, no comparison."""
+    from .isolated import scan_isolated
+
+    obs = scan_isolated(headlines)
+    print(f"  {len(obs)} notable reading(s) — each judged in isolation\n", file=sys.stderr)
+    if args.json:
+        import json
+
+        print(json.dumps([o.__dict__ | {"reading": o.reading.as_dict()} for o in obs],
+                         indent=2, default=str))
+        return 0
+    for i, o in enumerate(obs, 1):
+        print(f"--- observation {i}  (notability {o.notability:.2f}, outlet {o.outlet})")
+        for r in o.reasons:
+            print(f"    · {r}")
+        print()
+        print(o.post)
+        print()
+    return 0
+
+
+def _scan_paired(args: argparse.Namespace, headlines: list) -> int:
+    """Legacy comparison mode, kept for research only. Not the design."""
+    from .scan import run_scan
 
     drafts = run_scan(
         headlines,
@@ -159,9 +189,12 @@ def main(argv: list[str] | None = None) -> int:
     cm.add_argument("--a", required=True)
     cm.add_argument("--b", required=True)
 
-    sn = sub.add_parser("scan", help="live scan: feeds -> pairs -> gated drafts")
+    sn = sub.add_parser("scan", help="read headlines and surface notable readings")
+    sn.add_argument("--mode", choices=["isolated", "paired"], default="isolated",
+                    help="isolated (default): each headline read alone. "
+                         "paired: legacy cross-outlet comparison, research only")
     sn.add_argument("--baseline-samples", type=int, default=0,
-                    help="AP baseline sample count (below threshold => insufficient baseline)")
+                    help="paired mode only: AP baseline sample count")
     sn.add_argument("--judge-disagreement", type=float, default=0.0)
     sn.add_argument("--min-overlap", type=float, default=0.34)
     sn.add_argument("--use-baseline-store", action="store_true",
