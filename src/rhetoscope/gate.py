@@ -84,7 +84,7 @@ class Gate:
         hr = d.humanization_ratio
         if hr is not None and hr >= self.cfg.min_humanization_ratio:
             passes.append(f"humanization ratio {hr:.1f} ≥ {self.cfg.min_humanization_ratio:.1f}")
-        if d.humanization_delta and abs(d.humanization_delta) >= 1 and hr is None:
+        if d.humanization_delta and abs(d.humanization_delta) >= 1 and (hr is None or hr < 1.0):
             passes.append(f"absolute humanization delta {d.humanization_delta:+.0f} with zero-control")
 
         ag = d.agency_gap

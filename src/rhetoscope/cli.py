@@ -57,6 +57,45 @@ def cmd_compare(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_scan(args: argparse.Namespace) -> int:
+    from .ingest import IngestError, dedupe, fetch_feed, load_outlets
+    from .scan import run_scan
+
+    outlets, baseline = load_outlets(_repo_file("config/feeds.yaml"))
+    headlines = []
+    for name, of in list(outlets.items()) + [(baseline.outlet, baseline)]:
+        for url in of.urls:
+            try:
+                hs = fetch_feed(url, outlet=name)
+                print(f"  fetched {len(hs):3d}  {name}  {url[:64]}", file=sys.stderr)
+                headlines.extend(hs)
+            except IngestError as exc:
+                print(f"  FAILED        {name}  {url[:64]}: {str(exc)[:70]}", file=sys.stderr)
+    headlines = dedupe(headlines)
+    print(f"  {len(headlines)} unique headlines across {len(outlets)} outlets + baseline",
+          file=sys.stderr)
+
+    drafts = run_scan(
+        headlines,
+        baseline_samples=args.baseline_samples,
+        judge_lexicon_disagreement=args.judge_disagreement,
+        min_overlap=args.min_overlap,
+    )
+    print(f"  {len(drafts)} eligible draft(s)\n", file=sys.stderr)
+    if args.json:
+        import json
+
+        print(json.dumps([d.__dict__ for d in drafts], indent=2, default=str))
+        return 0
+    for i, d in enumerate(drafts, 1):
+        print(f"--- draft {i}  (strength {d.strength:.1f}, overlap {d.overlap:.2f})")
+        print(f"    gate: {d.reason}")
+        print()
+        print(d.post)
+        print()
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="rhetoscope", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -71,8 +110,20 @@ def main(argv: list[str] | None = None) -> int:
     cm.add_argument("--a", required=True)
     cm.add_argument("--b", required=True)
 
+    sn = sub.add_parser("scan", help="live scan: feeds -> pairs -> gated drafts")
+    sn.add_argument("--baseline-samples", type=int, default=0,
+                    help="AP baseline sample count (below threshold => insufficient baseline)")
+    sn.add_argument("--judge-disagreement", type=float, default=0.0)
+    sn.add_argument("--min-overlap", type=float, default=0.34)
+    sn.add_argument("--json", action="store_true")
+
     args = p.parse_args(argv)
-    return {"fixtures": cmd_fixtures, "score": cmd_score, "compare": cmd_compare}[args.cmd](args)
+    return {
+        "fixtures": cmd_fixtures,
+        "score": cmd_score,
+        "compare": cmd_compare,
+        "scan": cmd_scan,
+    }[args.cmd](args)
 
 
 if __name__ == "__main__":
