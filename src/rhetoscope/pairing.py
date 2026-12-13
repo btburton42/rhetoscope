@@ -49,29 +49,57 @@ class Pair:
 class Entities:
     """Framing-invariant keys for same-event matching."""
 
-    places: frozenset[str]
+    places: frozenset[str]          # all gazetteer hits (geo + venue)
     numbers: frozenset[str]
     proper: frozenset[str]
+    venues: frozenset[str] = frozenset()   # discriminative subset of places
 
     def keys(self, min_number_len: int = 1) -> frozenset[str]:
         nums = frozenset(n for n in self.numbers if len(n) >= min_number_len)
-        return frozenset(f"p:{x}" for x in self.places) | frozenset(
-            f"n:{x}" for x in nums
-        ) | frozenset(f"r:{x}" for x in self.proper)
+        return (
+            frozenset(f"p:{x}" for x in self.places)
+            | frozenset(f"n:{x}" for x in nums)
+            | frozenset(f"r:{x}" for x in self.proper)
+            | frozenset(f"v:{x}" for x in self.venues)
+        )
 
 
 # A deliberately small gazetteer of high-frequency US/crime-adjacent place
 # names. Not an NER system: a word list whose recall is measured, not assumed.
-_PLACES = frozenset(
-    """milwaukee chicago new york nyc california texas florida michigan iowa ohio
+# Gazetteer split by discriminative power. A city/state/country is far too
+# coarse to identify an event (two unrelated stories share "Michigan"); a
+# specific venue is not. Only venue keys may match on their own.
+_GEO = frozenset(
+    """milwaukee chicago york nyc california texas florida michigan iowa ohio
     georgia arizona nevada boston philadelphia houston dallas seattle portland
     denver atlanta miami detroit cleveland baltimore memphis nashville orlando
     tampa pittsburgh cincinnati kansas louisiana alabama mississippi arkansas
     oklahoma oregon washington virginia carolina dakota canada mexico israel
     gaza ukraine russia china india iran iraq pakistan afghanistan syria lebanon
-    serbia france germany britain europe africa asia mosque church school
-    pentagon congress white house capitol supreme court""".split()
+    serbia france germany britain europe africa asia""".split()
 )
+
+_VENUE = frozenset(
+    """mosque church school synagogue temple cathedral campus stadium arena
+    airport subway pentagon congress capitol parliament courthouse prison jail
+    hospital university college factory refinery plant""".split()
+)
+
+_PLACES = _GEO | _VENUE
+
+# Demonyms and nationality adjectives are as coarse as bare geography: two
+# unrelated stories are both "Israeli". They may contribute but never carry a
+# pair alone (see the evidence tiers in pair_by_entities).
+_DEMONYM = frozenset(
+    """israeli palestinian american british french german russian chinese indian
+    iranian iraqi afghan pakistani syrian lebanese serbian ukrainian european
+    african asian mexican canadian australian italian spanish japanese korean
+    muslim christian jewish catholic""".split()
+)
+
+# Multi-word gazetteer entries that must match as a phrase, never as a bare
+# word ("new" alone is not a place).
+_PLACE_PHRASES = ("new york", "white house", "supreme court", "united states")
 
 _NUM = re.compile(r"\b\d{1,4}\b")
 _CAP = re.compile(r"\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*\b")
@@ -89,22 +117,40 @@ _CAP_STOP = frozenset(
 )
 
 
+def _gaz_hits(title_low: str, words: frozenset[str]) -> frozenset[str]:
+    """Gazetteer hits allowing common derivational suffixes (Serbia/Serbian)."""
+    out = set()
+    for w in words:
+        if re.search(rf"(?<![a-z]){w}(?:n|ns|s|an|ese|ian)?(?![a-z])", title_low):
+            out.add(w)
+    return frozenset(out)
+
+
 def extract_entities(title: str) -> Entities:
     low = title.lower()
-    places = frozenset(w for w in _PLACES if re.search(rf"(?<![a-z]){w}(?![a-z])", low))
+    places = set(_gaz_hits(low, _PLACES))
+    places |= {p for p in _PLACE_PHRASES if p in low}
+    venues = _gaz_hits(low, _VENUE)
     numbers = frozenset(_NUM.findall(title))
+
     proper: set[str] = set()
     for m in _CAP.finditer(title):
-        tok = m.group(0)
-        # reject if EVERY capitalized word in the span is a generic stopword
-        words = [w for w in tok.lower().split() if w not in _CAP_STOP]
-        if not words:
-            continue
-        if tok.lower() in _PLACES:
-            continue
-        if len(tok) > 2:
-            proper.add(tok.lower())
-    return Entities(places=places, numbers=numbers, proper=frozenset(proper))
+        span = m.group(0)
+        # emit each capitalized word separately so morphological variants
+        # ("Serbian" vs "Serbia") share a key; drop generic words entirely
+        for word in span.lower().split():
+            if word in _CAP_STOP or word in _PLACES or word in _DEMONYM:
+                continue
+            if len(word) > 2:
+                proper.add(word)
+        # demonyms are tracked separately: they are evidence, never a sole key
+        for word in span.lower().split():
+            if word in _DEMONYM:
+                proper.add(f"~{word}")
+
+    return Entities(
+        places=frozenset(places), numbers=numbers, proper=frozenset(proper), venues=venues
+    )
 
 
 def pair_by_entities(
@@ -137,11 +183,22 @@ def pair_by_entities(
             n_shared = len(shared_keys)
             if n_shared < min_shared:
                 continue
-            # numbers alone are never evidence of a shared event; a place or
-            # proper-noun key is required. Place-key collisions (two unrelated
-            # events in one city) remain a known false-positive class whose
-            # rate is measured, not assumed away.
-            if not any(k.startswith(("p:", "r:")) for k in shared_keys):
+            # Evidence tiers, calibrated against hand-labeled pairs
+            # (tests/test_pairing_precision.py):
+            #  - venue ("mosque") or proper noun ("milwaukee islamic") can carry a pair
+            #  - bare geography ("michigan") cannot: two unrelated stories share it
+            #  - geography + >=2 shared content words can: same place *and*
+            #    overlapping substance. This is what rescues a true pair where
+            #    outlets picked different venue words ("mosque" vs "Islamic center").
+            #  - numbers alone never can.
+            has_strong = any(
+                k.startswith(("v:", "r:")) and not k.startswith("r:~") for k in shared_keys
+            )
+            geo_plus_substance = (
+                any(k.startswith("p:") for k in shared_keys)
+                and len(tokenize(a.title) & tokenize(b.title)) >= 2
+            )
+            if not (has_strong or geo_plus_substance):
                 continue
             seen.add(key)
             pairs.append(

@@ -93,3 +93,35 @@ Pairing precision must be a number before drafts ship. Next step is a labeled
 pairing evaluation set (hand-judged true/false pairs from a scan) so precision
 and recall at each min_shared value are measured, not asserted. Until then the
 pipeline is a research instrument, not a publisher.
+
+## Update 2: pairing precision is now measured, and it holds
+
+Hand-labeled evaluation set (`tests/test_pairing_precision.py`): 8 judged pairs
+from live scans, plus 1 documented recall limitation.
+
+| strategy | precision | recall |
+|---|---|---|
+| token Jaccard (v0) | — | 0.83 |
+| entity keys (current) | **1.00** | **1.00** |
+
+Measured, not asserted: the test prints both numbers and fails if either drops
+below 0.8. Three false-positive classes were found *by running on live data* and
+each is now a regression test: capitalized "One", place collisions ("Michigan"),
+and bare demonyms ("Israeli" + coarse geo). "new" was also leaking as a place
+key from the "new york" gazetteer entry.
+
+Live scan after these fixes: **0 eligible drafts**, no false positives. That is
+the correct behaviour — the instrument stays silent without real evidence.
+
+### Remaining, honest gaps
+1. **Recall limitation (pinned in tests):** NYT "What We Know About the Suspect
+   in the Mosque Shooting" still does not pair with WaPo's Milwaukee-datelined
+   version, because NYT's headline omits the location and shares no invariant
+   key. Fixing this needs event-database matching (GDELT), not string heuristics.
+2. **The labeled set is small (8 pairs).** Two failures were found by live
+   testing that the set did not contain, which means the set's precision estimate
+   was optimistic until extended. It must be expanded before the numbers are
+   quoted publicly.
+3. **Scoring blindness stands, unaddressed.** The discourse-level humanization
+   problem (metric 4 / embedding) is untouched by all of the above. Pairing now
+   works on the hard case; the instrument still cannot see the rhetoric in it.

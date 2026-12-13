@@ -40,6 +40,33 @@ def test_entity_dataclass_is_frozen():
         e.places = frozenset({"b"})
 
 
+def test_geo_alone_does_not_pair():
+    """Two unrelated stories in Michigan must not pair on 'Michigan'."""
+    hs = [
+        h("Michigan coach fires his assistants after a losing season", "AP"),
+        h("Brian Kelly returns to college football at Western Michigan", "Fox News"),
+    ]
+    assert pair_by_entities(hs, min_shared=1) == []
+
+
+def test_venue_alone_can_pair():
+    """A specific venue is discriminative enough to carry a match."""
+    hs = [
+        h("What We Know About the Suspect in the Mosque Shooting", "NYT"),
+        h("19-year-old man kills 1 in attack at a Milwaukee mosque", "AP"),
+    ]
+    assert len(pair_by_entities(hs, min_shared=1)) == 1
+
+
+def test_serbian_matches_serbia_by_stem_word():
+    """'Serbian' as a capitalized word must reach the Serbia gazetteer entry."""
+    hs = [
+        h("Blasts at Serbian Explosives Factory Kill at Least 11", "NYT"),
+        h("Huge blasts level Serbian explosives factory, killing at least 11", "AP"),
+    ]
+    assert len(pair_by_entities(hs, min_shared=1)) == 1
+
+
 def test_capitalized_one_is_not_a_key():
     """'One killed in...' is a count headline, not a proper noun."""
     assert "one" not in extract_entities("One killed in targeted attack at mosque").proper
@@ -82,20 +109,18 @@ def test_numbers_alone_never_pair():
     assert pair_by_entities(hs, min_shared=1) == []
 
 
-def test_known_false_positive_place_collision_is_documented():
-    """KNOWN FALSE POSITIVE, by design not by accident.
+def test_place_collision_no_longer_pairs():
+    """Regression: 'Michigan' once paired two unrelated football stories.
 
-    Two different events in the same city share a place key and pair. No
-    hand-tuned rule can separate these from a true single-key match (a lone
-    venue word like 'mosque' is exactly such a case). The false-pair rate is
-    therefore a measured, published quantity — see research/calibration-finding.md.
+    Geography alone is not an event key. Rescued only by a venue, a proper
+    noun, or overlapping substance (see pair_by_entities).
     """
     hs = [
         h("Milwaukee mosque shooting leaves one dead", "NYT"),
         h("Milwaukee Bucks win by 1 in overtime", "AP"),
     ]
     pairs = pair_by_entities(hs, min_shared=1)
-    assert len(pairs) == 1, "documents that place collision pairs; recall/precision measured externally"
+    assert pairs == [], "shared city alone must not establish same-event"
 
 
 def test_pair_includes_shared_key_count():
