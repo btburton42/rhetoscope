@@ -12,12 +12,18 @@ from .metrics import compare, score_headline
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
-def _repo_file(rel: str) -> Path:
-    """Locate data files relative to repo root (editable install) or cwd."""
+def _repo_file(rel: str, must_exist: bool = True) -> Path:
+    """Locate data files relative to repo root (editable install) or cwd.
+
+    With must_exist=False, an absent path is returned under whichever base
+    directory exists — used for output/state files like the baseline store.
+    """
     for base in (Path.cwd(), REPO_ROOT):
         p = base / rel
         if p.exists():
             return p
+    if not must_exist:
+        return REPO_ROOT / rel
     sys.exit(f"error: cannot find {rel} (looked in {Path.cwd()} and {REPO_ROOT})")
 
 
@@ -57,6 +63,45 @@ def cmd_compare(args: argparse.Namespace) -> int:
     return 0
 
 
+def _store():
+    from .baseline import BaselineStore
+
+    return BaselineStore(_repo_file("data/ap_baseline.jsonl", must_exist=False))
+
+
+def cmd_baseline(args: argparse.Namespace) -> int:
+    from .ingest import IngestError, dedupe, fetch_feed, load_outlets
+    from .lexicon import Lexicon
+
+    store = _store()
+    lex = Lexicon.load(_repo_file("lexicons/core.yaml"))
+
+    if args.action == "record":
+        _, baseline = load_outlets(_repo_file("config/feeds.yaml"))
+        fresh: list = []
+        for url in baseline.urls:
+            try:
+                hs = fetch_feed(url, outlet=baseline.outlet)
+                print(f"  fetched {len(hs):3d}  {baseline.outlet}  {url[:64]}", file=sys.stderr)
+                fresh.extend(hs)
+            except IngestError as exc:
+                print(f"  FAILED        {baseline.outlet}  {url[:64]}: {str(exc)[:70]}",
+                      file=sys.stderr)
+        added = store.append(dedupe(fresh))
+        pruned = store.prune(args.retain_days)
+        print(f"  +{added} new samples; {pruned} kept after {args.retain_days}d retention",
+              file=sys.stderr)
+
+    for metric in args.metrics.split(","):
+        bl = store.baseline(metric.strip(), lex)
+        z_at_2 = bl.z(bl.mean + 2 * bl.stdev) if bl.stdev else None
+        print(f"{bl.metric:24} n={bl.n:4d}  mean={bl.mean:8.3f}  stdev={bl.stdev:8.3f}"
+              + (f"  (mean+2sd → z={z_at_2:.2f})" if z_at_2 is not None else ""))
+    gate_ready = "READY" if store.sample_count() >= 30 else "NOT READY (<30 samples)"
+    print(f"\nsamples={store.sample_count()}  gate_floor=30  status={gate_ready}")
+    return 0
+
+
 def cmd_scan(args: argparse.Namespace) -> int:
     from .ingest import IngestError, dedupe, fetch_feed, load_outlets
     from .scan import run_scan
@@ -80,6 +125,10 @@ def cmd_scan(args: argparse.Namespace) -> int:
         baseline_samples=args.baseline_samples,
         judge_lexicon_disagreement=args.judge_disagreement,
         min_overlap=args.min_overlap,
+        baseline_store=(
+            _store() if args.use_baseline_store else None
+        ),
+        pairing_strategy=args.pairing,
     )
     print(f"  {len(drafts)} eligible draft(s)\n", file=sys.stderr)
     if args.json:
@@ -115,7 +164,15 @@ def main(argv: list[str] | None = None) -> int:
                     help="AP baseline sample count (below threshold => insufficient baseline)")
     sn.add_argument("--judge-disagreement", type=float, default=0.0)
     sn.add_argument("--min-overlap", type=float, default=0.34)
+    sn.add_argument("--use-baseline-store", action="store_true",
+                    help="take baseline count from data/ap_baseline.jsonl")
+    sn.add_argument("--pairing", choices=["entities", "tokens"], default="entities")
     sn.add_argument("--json", action="store_true")
+
+    bl = sub.add_parser("baseline", help="record / inspect the AP baseline store")
+    bl.add_argument("action", choices=["record", "show"], default="show", nargs="?")
+    bl.add_argument("--retain-days", type=int, default=90)
+    bl.add_argument("--metrics", default="humanization_count,agency_score,valence_mean")
 
     args = p.parse_args(argv)
     return {
@@ -123,6 +180,7 @@ def main(argv: list[str] | None = None) -> int:
         "score": cmd_score,
         "compare": cmd_compare,
         "scan": cmd_scan,
+        "baseline": cmd_baseline,
     }[args.cmd](args)
 
 

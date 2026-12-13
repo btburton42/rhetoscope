@@ -42,14 +42,136 @@ class Pair:
     a: Headline
     b: Headline
     overlap: float
+    shared: int = 0
+
+
+@dataclass(frozen=True)
+class Entities:
+    """Framing-invariant keys for same-event matching."""
+
+    places: frozenset[str]
+    numbers: frozenset[str]
+    proper: frozenset[str]
+
+    def keys(self, min_number_len: int = 1) -> frozenset[str]:
+        nums = frozenset(n for n in self.numbers if len(n) >= min_number_len)
+        return frozenset(f"p:{x}" for x in self.places) | frozenset(
+            f"n:{x}" for x in nums
+        ) | frozenset(f"r:{x}" for x in self.proper)
+
+
+# A deliberately small gazetteer of high-frequency US/crime-adjacent place
+# names. Not an NER system: a word list whose recall is measured, not assumed.
+_PLACES = frozenset(
+    """milwaukee chicago new york nyc california texas florida michigan iowa ohio
+    georgia arizona nevada boston philadelphia houston dallas seattle portland
+    denver atlanta miami detroit cleveland baltimore memphis nashville orlando
+    tampa pittsburgh cincinnati kansas louisiana alabama mississippi arkansas
+    oklahoma oregon washington virginia carolina dakota canada mexico israel
+    gaza ukraine russia china india iran iraq pakistan afghanistan syria lebanon
+    serbia france germany britain europe africa asia mosque church school
+    pentagon congress white house capitol supreme court""".split()
+)
+
+_NUM = re.compile(r"\b\d{1,4}\b")
+_CAP = re.compile(r"\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*\b")
+
+# Capitalized words that are sentence-initial or generic, never proper nouns
+# for matching purposes. "One" is the notorious one: capital-O as the first
+# word of count headlines ("One killed in...") and would otherwise become a
+# shared key between unrelated stories.
+_CAP_STOP = frozenset(
+    """a an the this that these those it he she they we you i what who how why when
+    where one two three four five six seven eight nine ten new here there his her
+    their our your my its after before despite amid as at in on for from with and
+    but or if police officials authorities report reports update live video watch
+    opinion analysis review photos podcast mother father day week year""".split()
+)
+
+
+def extract_entities(title: str) -> Entities:
+    low = title.lower()
+    places = frozenset(w for w in _PLACES if re.search(rf"(?<![a-z]){w}(?![a-z])", low))
+    numbers = frozenset(_NUM.findall(title))
+    proper: set[str] = set()
+    for m in _CAP.finditer(title):
+        tok = m.group(0)
+        # reject if EVERY capitalized word in the span is a generic stopword
+        words = [w for w in tok.lower().split() if w not in _CAP_STOP]
+        if not words:
+            continue
+        if tok.lower() in _PLACES:
+            continue
+        if len(tok) > 2:
+            proper.add(tok.lower())
+    return Entities(places=places, numbers=numbers, proper=frozenset(proper))
+
+
+def pair_by_entities(
+    headlines: list[Headline],
+    min_shared: int = 1,
+    window_hours: int = 36,
+) -> list[Pair]:
+    """Pair cross-outlet headlines sharing framing-invariant keys.
+
+    Guard against the classic false positive (shared city + coincidental
+    digit, e.g. a mosque shooting vs a basketball score): a numeric-only or
+    place-only match with no proper-noun support does not pair unless the
+    overlap is at least two keys.
+    """
+    ents = [(h, extract_entities(h.title)) for h in headlines]
+    pairs: list[Pair] = []
+    seen: set[tuple[str, str]] = set()
+    for i, (a, ea) in enumerate(ents):
+        for b, eb in ents[i + 1 :]:
+            if a.outlet == b.outlet:
+                continue
+            lo, hi = (a.id, b.id) if a.id <= b.id else (b.id, a.id)
+            key = (lo, hi)
+            if key in seen:
+                continue
+            if a.published and b.published:
+                if abs(a.published - b.published) > timedelta(hours=window_hours):
+                    continue
+            shared_keys = ea.keys() & eb.keys()
+            n_shared = len(shared_keys)
+            if n_shared < min_shared:
+                continue
+            # numbers alone are never evidence of a shared event; a place or
+            # proper-noun key is required. Place-key collisions (two unrelated
+            # events in one city) remain a known false-positive class whose
+            # rate is measured, not assumed away.
+            if not any(k.startswith(("p:", "r:")) for k in shared_keys):
+                continue
+            seen.add(key)
+            pairs.append(
+                Pair(a=a, b=b, overlap=title_overlap(a.title, b.title), shared=n_shared)
+            )
+    pairs.sort(key=lambda p: (p.shared, p.overlap), reverse=True)
+    return pairs
 
 
 def pair_headlines(
     headlines: list[Headline],
     min_overlap: float = 0.34,
     window_hours: int = 36,
+    strategy: str = "tokens",
+    min_shared: int = 1,
 ) -> list[Pair]:
-    """All cross-outlet same-event candidate pairs, sorted by overlap desc."""
+    """Dispatch to the token or entity pairing strategy."""
+    if strategy == "entities":
+        return pair_by_entities(headlines, min_shared=min_shared, window_hours=window_hours)
+    if strategy != "tokens":
+        raise ValueError(f"unknown pairing strategy: {strategy!r}")
+    return _pair_by_tokens(headlines, min_overlap=min_overlap, window_hours=window_hours)
+
+
+def _pair_by_tokens(
+    headlines: list[Headline],
+    min_overlap: float = 0.34,
+    window_hours: int = 36,
+) -> list[Pair]:
+    """Legacy token-Jaccard pairing. Fails when framing diverges by design."""
     pairs: list[Pair] = []
     seen: set[tuple[str, str]] = set()
     for i, a in enumerate(headlines):

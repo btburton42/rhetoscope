@@ -45,6 +45,39 @@ def test_draft_records_measurement_provenance():
     assert d.reason  # gate reason captured on the draft
 
 
+def test_scan_uses_store_for_baseline_count():
+    from rhetoscope.baseline import BaselineStore
+    import tempfile, pathlib
+    store = BaselineStore(pathlib.Path(tempfile.mkdtemp()) / "ap.jsonl")
+    store.append([
+        Headline(t, "AP", published=T)
+        for t in (
+            "Suspect charged in fatal shooting at a mosque",
+            "Suspect charged in attack on worshippers",
+            "Suspect charged in deadly mosque attack",
+        )
+    ])
+    # store drives the count (3 < 30), so the pair must be blocked regardless
+    assert run_scan([NYT_W, AP_W], baseline_store=store) == []
+
+
+def test_scan_reports_baseline_provenance():
+    from rhetoscope.baseline import BaselineStore
+    import tempfile, pathlib
+    store = BaselineStore(pathlib.Path(tempfile.mkdtemp()) / "ap.jsonl")
+    titles = ["Suspect charged in fatal shooting at a mosque",
+              "Suspect charged in attack on worshippers",
+              "Suspect charged in deadly mosque attack"]
+    # pad to 30+ with varied humanization so stdev > 0
+    titles += [f"Beloved coach number {i} accused in attack" for i in range(34)]
+    store.append([Headline(t, "AP", published=T) for t in titles])
+    drafts = run_scan([NYT_W, AP_W], baseline_store=store)
+    assert drafts, "expected an eligible draft with a real baseline"
+    d = drafts[0]
+    assert d.baseline_n >= 30
+    assert d.baseline_z is not None
+
+
 def test_scan_is_deterministic():
     a = run_scan([NYT_W, AP_W], baseline_samples=50, judge_lexicon_disagreement=0.05)
     b = run_scan([AP_W, NYT_W], baseline_samples=50, judge_lexicon_disagreement=0.05)

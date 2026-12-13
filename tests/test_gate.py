@@ -100,6 +100,21 @@ def test_below_agency_threshold_not_eligible(cfg, lex):
     assert verdict == Verdict.ELIGIBLE
 
 
+def test_zero_control_qualifies_in_either_direction(cfg, lex):
+    """Canonical orientation may put the humanized side first or second."""
+    gate = Gate(cfg)
+    strong = score_headline("Beloved quiet wrestler accused in deadly attack", lex)   # 3
+    bare = score_headline("Suspect charged in deadly attack", lex)                    # 0
+
+    # humanized side as A (positive delta)
+    v1 = gate.evaluate(delta=compare(strong, bare), baseline_samples=50, judge_lexicon_disagreement=0.0)
+    # humanized side as B (negative delta)
+    v2 = gate.evaluate(delta=compare(bare, strong), baseline_samples=50, judge_lexicon_disagreement=0.0)
+
+    assert v1 == Verdict.ELIGIBLE
+    assert v2 == Verdict.ELIGIBLE
+
+
 def test_gate_records_its_reason(cfg, lex):
     d = compare(score_headline(WRESTLER, lex), score_headline(NEUTRAL_PAIR, lex))
     gate = Gate(cfg)

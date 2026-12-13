@@ -33,6 +33,8 @@ class Draft:
     reason: str
     lexicon_version: int
     overlap: float
+    baseline_z: float | None = None
+    baseline_n: int = 0
 
 
 def _strength(d: Comparison) -> float:
@@ -52,14 +54,31 @@ def run_scan(
     min_overlap: float = 0.34,
     window_hours: int = 36,
     stat_card_base: str = "https://github.com/BURTON/rhetoscope",
+    baseline_store=None,
+    pairing_strategy: str = "entities",
 ) -> list[Draft]:
-    """Score same-event pairs and return gate-eligible drafts, strongest first."""
+    """Score same-event pairs and return gate-eligible drafts, strongest first.
+
+    When `baseline_store` is supplied, `baseline_samples` is taken from the
+    store (overriding the argument) and each draft carries the z-score of its
+    humanization delta against the stored AP distribution.
+    """
     lex = lexicon or Lexicon.load(_repo_path("lexicons/core.yaml"))
     cfg = gate_config or GateConfig.load(_repo_path("config/thresholds.yaml"))
     gate = Gate(cfg)
 
+    ap_baseline = None
+    if baseline_store is not None:
+        ap_baseline = baseline_store.baseline("humanization_count", lex)
+        baseline_samples = ap_baseline.n
+
     drafts: list[Draft] = []
-    for pair in pair_headlines(headlines, min_overlap=min_overlap, window_hours=window_hours):
+    for pair in pair_headlines(
+        headlines,
+        min_overlap=min_overlap,
+        window_hours=window_hours,
+        strategy=pairing_strategy,
+    ):
         # Canonical orientation: alphabetical by outlet, so the same pair always
         # presents A/B the same way regardless of feed order. A published draft
         # that flips its subjects between runs is not reproducible.
@@ -106,6 +125,10 @@ def run_scan(
                 reason=gate.last_reason,
                 lexicon_version=lex.version,
                 overlap=pair.overlap,
+                baseline_z=(
+                    ap_baseline.z(abs(delta.humanization_delta)) if ap_baseline else None
+                ),
+                baseline_n=ap_baseline.n if ap_baseline else baseline_samples,
             )
         )
     drafts.sort(key=lambda d: d.strength, reverse=True)
