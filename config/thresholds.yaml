@@ -1,0 +1,12 @@
+# Effect-size publication gates (DESIGN.md §5.13).
+# A draft is eligible for the review queue ONLY if all gates pass.
+# Values are pre-registered; changes require a commit + changelog note.
+version: 1
+
+gates:
+  min_baseline_samples: 30          # floor below which "insufficient baseline" is reported
+  min_humanization_ratio: 2.0       # e.g. 2× more humanizing words than paired control
+  min_agency_gap: 0.25              # agency-attribution delta on [-1..1] scale
+  min_cross_outlet_z: 2.0           # z of outlet vs AP baseline for ≥1 metric
+  max_judge_lexicon_disagreement: 0.35  # disagreement Rate above which run is quarantined
+  min_lexicon_agreement_for_composite: 0.60

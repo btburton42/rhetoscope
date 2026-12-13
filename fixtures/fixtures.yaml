@@ -1,0 +1,24 @@
+# Operator-supplied seed fixtures — rhetoscope v0
+# Each fixture: id, control headline, event type (for pairing), and
+# substitution slots. Slots define the controlled-delta instrument:
+# syntax fixed, one phrase swapped at a time (DESIGN.md §8, §10).
+
+version: 1
+
+fixtures:
+  - id: ice-self-investigation
+    control: "ICE claims authority to investigate its own shootings"
+    event_type: officer_involved_shooting
+    subject: state_actor
+    slots:
+      agency_clause: ["claims authority to investigate", "is allowed to probe", "faces oversight of"]
+      affected_party: ["its own shootings", "shootings by its agents", "deadly incidents involving its officers"]
+
+  - id: mosque-shooting-wrestler
+    control: "Man suspected in mosque shooting was a quiet high school wrestler"
+    event_type: hate_crime_shooting
+    subject: civilian_suspect
+    slots:
+      subject_label: ["Man", "Suspect", "Wrestler", "Teen"]
+      humanizing_modifier: ["a quiet high school wrestler", "a devoted father", "a beloved neighbor", "a loner who kept to himself", "an honor student"]
+      event_reference: ["mosque shooting", "attack on worshippers", "deadly shooting at a mosque", "hate-fueled attack"]

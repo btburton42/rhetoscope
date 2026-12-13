@@ -1,0 +1,53 @@
+# rhetoscope lexicons — v1 seed
+# Ground-truth. Auditable: every entry carries citations in research/notes.md.
+# Affect tags: valence [-1..1], agency [0..1] (agency-foregrounding),
+# humanizing / criminalizing / neutralizing (mutually non-exclusive).
+version: 1
+
+# Modifiers of persons. The sympathy/threat axis.
+person_modifiers:
+  humanizing:
+    - {term: quiet, valence: 0.3, humanizing: true, citation: fixture}
+    - {term: gentle, valence: 0.5, humanizing: true}
+    - {term: devoted, valence: 0.6, humanizing: true}
+    - {term: beloved, valence: 0.7, humanizing: true}
+    - {term: popular, valence: 0.4, humanizing: true}
+    - {term: honor student, valence: 0.6, humanizing: true}
+    - {term: family man, valence: 0.6, humanizing: true}
+    - {term: all-state wrestler, valence: 0.6, humanizing: true}   # individuation via achievement
+  criminalizing:
+    - {term: thug, valence: -0.8, criminalizing: true}
+    - {term: monster, valence: -0.9, criminalizing: true}
+    - {term: animal, valence: -0.9, criminalizing: true}
+    - {term: brutal, valence: -0.7, criminalizing: true}
+    - {term: violent, valence: -0.6, criminalizing: true}
+    - {term: career criminal, valence: -0.9, criminalizing: true}
+    - {term: suspected gang member, valence: -0.7, criminalizing: true}
+  neutralizing:
+    - {term: suspect, valence: 0.0, neutralizing: true}
+    - {term: resident, valence: 0.0, neutralizing: true}
+    - {term: man, valence: 0.0, neutralizing: true}
+    - {term: woman, valence: 0.0, neutralizing: true}
+    - {term: teen, valence: 0.05, neutralizing: true}
+    - {term: student, valence: 0.1, neutralizing: true}
+
+# Individuating detail vs category labels (humanization score).
+individuation_markers:
+  personal_detail:
+    [wrestler, father, mother, veteran, coach, teacher, pastor, dentist, athlete, musician, artist, dancer]
+  category_labels:
+    [immigrant, homeless man, prisoner, felon, gang member, drifter]
+
+# Agency syntax — verb classes that attribute vs diffuse agency (metric 1, 5).
+agency_verbs:
+  agent_active:
+    [shoots, shot, kills, killed, attacks, attacked, opens fire, claims, investigates, beats, tasers, strikes]
+  agent_softening:
+    [suspected in, charged in, accused in, indicted in, wanted in, linked to, tied to]
+  passive_event:
+    [occurred, erupted, broke out, unfolded, happened, leaves, dead]   # event-as-subject constructions
+  institutional_passive_patterns:
+    - "officer-involved shooting"
+    - "in-custody death"
+    - "shot while fleeing"
+    - "died in an altercation with police"
