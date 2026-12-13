@@ -1,0 +1,45 @@
+name: scan
+
+# Free CI for the public repo (verified: docs.github.com, research/infrastructure.md §3).
+# Runs the offline suite on every push, plus a real scan on a daily schedule.
+# The scheduled scan is deliberately NON-publishing: it writes drafts to an
+# artifact for human review. Posting stays local (needs the Mastodon token).
+
+on:
+  push:
+  schedule:
+    - cron: "17 13 * * *"   # 13:17 UTC daily
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv venv --python 3.13
+      - run: uv pip install --python .venv/bin/python -e ".[dev]"
+      - name: offline suite
+        run: .venv/bin/python -m pytest tests/ -q -m "not network"
+
+  scan:
+    if: github.event_name != 'push'
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv venv --python 3.13
+      - run: uv pip install --python .venv/bin/python -e .
+      - name: live scan (drafts only, no publishing)
+        run: .venv/bin/rhetoscope scan --baseline-samples 0 --json > drafts.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rhetoscope-drafts
+          path: drafts.json
+      - name: fixture regression report
+        run: .venv/bin/rhetoscope fixtures > fixture-report.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixture-report
+          path: fixture-report.txt
