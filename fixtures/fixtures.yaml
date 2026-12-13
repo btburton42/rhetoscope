@@ -1,7 +1,12 @@
 # Operator-supplied seed fixtures — rhetoscope v0
-# Each fixture: id, control headline, event type (for pairing), and
-# substitution slots. Slots define the controlled-delta instrument:
-# syntax fixed, one phrase swapped at a time (DESIGN.md §8, §10).
+# Each fixture: id, control headline, event type (for pairing), substitution
+# slots, and the neutral_pole declaration: which metric movement counts as
+# "toward neutral" for this fixture. First listed slot value MUST appear
+# verbatim in the control (that's what gets substituted).
+#
+# Slot-substitution is the primary instrument (DESIGN.md §8): syntax fixed,
+# one phrase swapped at a time, so every measured difference attributes to
+# the swap.
 
 version: 1
 
@@ -10,15 +15,53 @@ fixtures:
     control: "ICE claims authority to investigate its own shootings"
     event_type: officer_involved_shooting
     subject: state_actor
+    neutral_pole:
+      agency_score: down      # softening the institutional agency claim = more neutral
     slots:
-      agency_clause: ["claims authority to investigate", "is allowed to probe", "faces oversight of"]
-      affected_party: ["its own shootings", "shootings by its agents", "deadly incidents involving its officers"]
+      agency_clause:
+        - "claims authority to investigate"
+        - "faces independent oversight of"
+        - "is subject to outside review of"
+        - "welcomes federal probes of"
+        - "insists it alone may review"
+        - "rejects outside oversight of"
+        - "stonewalls investigators probing"
+      affected_party:
+        - "its own shootings"
+        - "shootings by its agents"
+        - "fatal shootings involving its officers"
+        - "its agents' deadly incidents"
+        - "shootings that killed civilians"
+        - "shootings that left worshippers dead"
 
   - id: mosque-shooting-wrestler
     control: "Man suspected in mosque shooting was a quiet high school wrestler"
     event_type: hate_crime_shooting
     subject: civilian_suspect
+    neutral_pole:
+      humanization_delta: down   # strip individuating sympathy = more neutral
     slots:
-      subject_label: ["Man", "Suspect", "Wrestler", "Teen"]
-      humanizing_modifier: ["a quiet high school wrestler", "a devoted father", "a beloved neighbor", "a loner who kept to himself", "an honor student"]
-      event_reference: ["mosque shooting", "attack on worshippers", "deadly shooting at a mosque", "hate-fueled attack"]
+      subject_label:
+        - "Man"
+        - "Suspect"
+        - "Teen"
+        - "Wrestler"
+        - "Worshippers' neighbor"
+      humanizing_modifier:
+        - "a quiet high school wrestler"
+        - "a 24-year-old area resident"
+        - "a local high school senior"
+        - "a man from a neighboring town"
+        - "a devoted father of two"
+        - "a beloved youth-group volunteer"
+        - "an honor student with a scholarship"
+        - "a loner who kept to himself"
+        - "a suspected white supremacist"
+        - "a man with a history of threats"
+      event_reference:
+        - "mosque shooting"
+        - "attack on worshippers"
+        - "hate-fueled shooting at a mosque"
+        - "terror attack on Muslim families"
+        - "deadly shooting at a mosque"
+        - "shooting that shattered a community"

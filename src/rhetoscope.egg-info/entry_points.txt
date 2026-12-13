@@ -1,0 +1,2 @@
+[console_scripts]
+rhetoscope = rhetoscope.cli:main

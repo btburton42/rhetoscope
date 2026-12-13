@@ -41,9 +41,12 @@ individuation_markers:
 # Agency syntax — verb classes that attribute vs diffuse agency (metric 1, 5).
 agency_verbs:
   agent_active:
-    [shoots, shot, kills, killed, attacks, attacked, opens fire, claims, investigates, beats, tasers, strikes]
+    [shoots, shot, kills, killed, attacks, attacked, opens fire, claims, investigates, beats, tasers, strikes,
+     insists, rejects, stonewalls, resists, opposes]
   agent_softening:
     [suspected in, charged in, accused in, indicted in, wanted in, linked to, tied to]
+  shared_authority:
+    [faces, faces independent oversight, is subject to, welcomes, undergoes, submits to, accepts]
   passive_event:
     [occurred, erupted, broke out, unfolded, happened, leaves, dead]   # event-as-subject constructions
   institutional_passive_patterns:

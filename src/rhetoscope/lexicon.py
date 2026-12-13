@@ -65,8 +65,10 @@ class Lexicon:
             str(t).lower() for t in raw["individuation_markers"]["category_labels"]
         )
         self._agency: dict[str, str] = {}
-        for cls in ("agent_active", "agent_softening", "passive_event"):
-            for v in raw["agency_verbs"][cls]:
+        for cls, verbs in raw["agency_verbs"].items():
+            if cls == "institutional_passive_patterns":
+                continue
+            for v in verbs:
                 self._agency[str(v).lower()] = cls
         self.institutional_passives = tuple(
             str(p).lower() for p in raw["agency_verbs"].get("institutional_passive_patterns", [])

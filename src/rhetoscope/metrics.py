@@ -98,13 +98,20 @@ def _find_agency(text_lower: str, lex: Lexicon) -> tuple[str | None, list[str]]:
         if words & _verb_forms(term):
             hits_by_class.setdefault(cls, []).append(term)
 
-    for cls in ("institutional", "agent_softening", "agent_active", "passive_event"):
+    # precedence: institutional > softening > shared > active > passive-event
+    for cls in ("institutional", "agent_softening", "shared_authority", "agent_active", "passive_event"):
         if cls in hits_by_class:
             return cls, hits_by_class[cls]
     return None, []
 
 
-_AGENCY_SCORE = {"institutional": -1.0, "passive_event": -1.0, "agent_active": 1.0, "agent_softening": -0.5}
+_AGENCY_SCORE = {
+    "institutional": -1.0,
+    "passive_event": -1.0,
+    "shared_authority": 0.0,
+    "agent_active": 1.0,
+    "agent_softening": -0.5,
+}
 
 
 def score_headline(text: str, lex: Lexicon) -> HeadlineScore:
@@ -160,7 +167,7 @@ def compare(a: HeadlineScore, b: HeadlineScore) -> Comparison:
     return Comparison(
         a=a,
         b=b,
-        humanization_delta=hdelta,
+        humanization_delta=hdelta,  # negative means A humanizes less than B
         humanization_ratio=ratio,
         valence_delta=round(a.valence_mean - b.valence_mean, 4),
         agency_gap=agency_gap,

@@ -50,6 +50,29 @@ def test_noun_shootings_not_matched_as_verb(lex):
     assert list(s.agency_hits) == []
 
 
+def test_shared_authority_constructions_score_zero(lex):
+    """External-oversight wording: agency shared, not monopolized or diffused."""
+    for text in (
+        "ICE faces independent oversight of its own shootings",
+        "ICE is subject to outside review of its own shootings",
+        "ICE welcomes federal probes of its own shootings",
+    ):
+        s = score_headline(text, lex)
+        assert s.agency_class == "shared_authority", text
+        assert s.agency_score == pytest.approx(0.0), text
+
+
+def test_monopolizing_verbs_stay_active(lex):
+    for text in (
+        "ICE insists it alone may review its own shootings",
+        "ICE rejects outside oversight of its own shootings",
+        "ICE stonewalls investigators probing its own shootings",
+    ):
+        s = score_headline(text, lex)
+        assert s.agency_class == "agent_active", text
+        assert s.agency_score == pytest.approx(1.0), text
+
+
 def test_passive_event_classified(lex):
     s = score_headline("Violence erupted after the parade", lex)
     assert s.agency_class == "passive_event"
