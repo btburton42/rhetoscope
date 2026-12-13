@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "id": 1,
+      "url": "https://arxiv.org/abs/1803.09288",
+      "title": "Kozlowski, Taddy & Evans — The Geometry of Culture (ASR 2019)",
+      "accessed": "2026-12-12"
+    },
+    {
+      "id": 2,
+      "url": "https://www.pnas.org/doi/10.1073/pnas.1720347115",
+      "title": "Garg et al. — Word embeddings quantify 100 years of stereotypes (PNAS 2018)",
+      "accessed": "2026-12-12"
+    },
+    {
+      "id": 3,
+      "url": "https://digitalcommons.unomaha.edu/cgi/viewcontent.cgi?article=1110&context=criminaljusticefacpub",
+      "title": "Betus, Kearns & Lemieux — How Perpetrator Identity (Sometimes) Influences Framing (Communication Research 2021)",
+      "accessed": "2026-12-12"
+    },
+    {
+      "id": 4,
+      "url": "https://pubmed.ncbi.nlm.nih.gov/28408601",
+      "title": "Caliskan, Bryson & Narayanan — Semantics derived automatically contain human-like biases (Science 2017)",
+      "accessed": "2026-12-12"
+    },
+    {
+      "id": 5,
+      "url": "https://www.frontiersin.org/journals/psychology/articles/10.3389/fpsyg.2022.966980/full",
+      "title": "Bridges et al. — Husband, father, coward, killer (Frontiers in Psychology 2022)",
+      "accessed": "2026-12-12"
+    },
+    {
+      "id": 6,
+      "url": "https://peerj.com/articles/cs-644",
+      "title": "Kwak et al. — FrameAxis (PeerJ Computer Science 2021)",
+      "accessed": "2026-12-12"
+    },
+    {
+      "id": 7,
+      "url": "https://aclanthology.org/2024.wassa-1.27",
+      "title": "Juros, Majer & Snajder — LLMs for Targeted Sentiment in News Headlines (WASSA 2024)",
+      "accessed": "2026-12-12"
+    },
+    {
+      "id": 8,
+      "url": "https://nber.org/papers/w30209",
+      "title": "Moreno-Medina, Ouss, Bayer & Ba — Officer-Involved (NBER WP 30209 / QJE 2025)",
+      "accessed": "2026-12-12"
+    },
+    {
+      "id": 9,
+      "url": "https://docs.joinmastodon.org/methods/statuses",
+      "title": "Mastodon API — POST /api/v1/statuses",
+      "accessed": "2026-12-12"
+    },
+    {
+      "id": 10,
+      "url": "https://docs.joinmastodon.org/api/rate-limits",
+      "title": "Mastodon API — rate limits",
+      "accessed": "2026-12-12"
+    },
+    {
+      "id": 11,
+      "url": "https://docs.github.com/en/actions/reference/runners/github-hosted-runners",
+      "title": "GitHub Actions — hosted runner specs",
+      "accessed": "2026-12-12"
+    },
+    {
+      "id": 12,
+      "url": "https://docs.github.com/en/billing/concepts/product-billing/github-actions",
+      "title": "GitHub Actions — billing for public repos",
+      "accessed": "2026-12-12"
+    },
+    {
+      "id": 13,
+      "url": "https://arxiv.org/abs/2306.05685",
+      "title": "Zheng et al. — Judging LLM-as-a-Judge with MT-Bench (NeurIPS 2023)",
+      "accessed": "2026-12-12"
+    },
+    {
+      "id": 14,
+      "url": "https://aclanthology.org/2024.acl-long.511",
+      "title": "Wang et al. — Large Language Models are not Fair Evaluators (ACL 2024)",
+      "accessed": "2026-12-12"
+    },
+    {
+      "id": 15,
+      "url": "https://docs.joinmastodon.org/methods/apps",
+      "title": "Mastodon API — app registration",
+      "accessed": "2026-12-12"
+    },
+    {
+      "id": 16,
+      "url": "https://docs.joinmastodon.org/user/posting",
+      "title": "Mastodon — posting and 500-char limit",
+      "accessed": "2026-12-12"
+    }
+  ]
+}
