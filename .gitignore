@@ -17,3 +17,7 @@ data/cache/
 stance.json
 drafts.json
 fixture-report.txt
+
+# stray debug captures
+*.err
+err.txt
