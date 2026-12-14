@@ -6,6 +6,7 @@ from rhetoscope.intrinsic import read_headline
 from rhetoscope.isolated import (
     DEFAULT,
     IsolatedThresholds,
+    gate_funnel,
     notability,
     scan_isolated,
 )
@@ -92,3 +93,31 @@ def test_scan_reads_headline_in_true_isolation():
 
 def test_empty_input():
     assert scan_isolated([]) == []
+
+def test_gate_funnel_explains_an_empty_scan():
+    """A silent zero must be attributable to a specific floor.
+
+    Regression: the live scan returned 0 drafts of 244 headlines and reported
+    success, because the five floors are a conjunction of rare conditions. The
+    funnel makes the rejection legible instead of looking like a dead scanner.
+    """
+    corpus = [
+        hl(BARE),                                    # no person detail at all
+        hl("Canada and India reach sweeping trade deal"),
+        hl(WRESTLER),                                # passes everything
+    ]
+    kills, passed = gate_funnel(corpus)
+    assert passed == 1
+    assert sum(kills.values()) + passed == len(corpus)
+    assert any("person_detail" in g for g in kills)
+
+def test_gate_funnel_accounts_for_every_headline():
+    corpus = [hl(WRESTLER), hl(VICTIM_GUARD), hl(ICE), hl(BARE)]
+    kills, passed = gate_funnel(corpus)
+    assert sum(kills.values()) + passed == len(corpus)
+
+def test_gate_funnel_names_the_victim_attachment_floor():
+    """Victim humanization is real detail but must not pass the suspect gate."""
+    kills, passed = gate_funnel([hl(VICTIM_GUARD)])
+    assert passed == 0
+    assert any("suspect" in g for g in kills)

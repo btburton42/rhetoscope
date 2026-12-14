@@ -82,6 +82,38 @@ def notability(r: IntrinsicReading, t: IsolatedThresholds = DEFAULT) -> tuple[fl
     return score, tuple(reasons)
 
 
+def gate_funnel(
+    headlines: list,
+    thresholds: IsolatedThresholds = DEFAULT,
+) -> tuple[dict[str, int], int]:
+    """Explain an empty scan: count the first gate each headline fails.
+
+    A scanner that returns nothing is indistinguishable from a broken scanner
+    unless it can say which floor rejected the corpus. Returns
+    ({gate_name: count}, n_passed_all_gates).
+    """
+    kills: dict[str, int] = {}
+    passed = 0
+    for h in headlines:
+        text = getattr(h, "title", str(h))
+        r = read_headline(text)
+        if r.person_detail_words < thresholds.min_person_detail:
+            gate = f"person_detail < {thresholds.min_person_detail}"
+        elif r.person_share < thresholds.min_person_share:
+            gate = f"person_share < {thresholds.min_person_share}"
+        elif thresholds.require_suspect_attachment and r.detail_subject != "suspect":
+            gate = f"detail_subject != suspect (got {r.detail_subject})"
+        elif r.obfuscation_index < thresholds.min_obfuscation and not r.agent_hedged:
+            gate = "no obfuscation and not hedged"
+        elif r.agent_type == "institution":
+            gate = "agent_type == institution"
+        else:
+            passed += 1
+            continue
+        kills[gate] = kills.get(gate, 0) + 1
+    return kills, passed
+
+
 def scan_isolated(
     headlines: list,
     thresholds: IsolatedThresholds = DEFAULT,

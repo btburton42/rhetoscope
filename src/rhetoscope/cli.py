@@ -130,6 +130,15 @@ def _scan_isolated(args: argparse.Namespace, headlines: list) -> int:
 
     obs = scan_isolated(headlines)
     print(f"  {len(obs)} notable reading(s) — each judged in isolation\n", file=sys.stderr)
+    if not obs:
+        from .isolated import gate_funnel
+
+        kills, passed = gate_funnel(headlines)
+        print(f"  nothing passed all five floors. corpus={len(headlines)}; "
+              f"first gate to reject:", file=sys.stderr)
+        for gate, n in sorted(kills.items(), key=lambda kv: -kv[1]):
+            print(f"    {n:5d}  {gate}", file=sys.stderr)
+        print(f"    {passed:5d}  passed every gate", file=sys.stderr)
     if args.json:
         import json
 

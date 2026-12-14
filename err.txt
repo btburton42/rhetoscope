@@ -1,0 +1,10 @@
+  fetched  17  NYT  https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml
+  fetched  23  NYT  https://rss.nytimes.com/services/xml/rss/nyt/US.xml
+  fetched  25  Fox News  https://moxie.foxnews.com/google-publisher/latest.xml
+  fetched  14  Washington Post  https://feeds.washingtonpost.com/rss/national
+  fetched  69  CNN  http://rss.cnn.com/rss/cnn_topstories.rss
+  fetched  29  AP  https://flipboard.com/@associatedpress/top-stories-u7govdf1z.rss
+  fetched 100  AP  https://news.google.com/rss/search?q=when:24h+site:apnews.com&hl
+  244 unique headlines across 4 outlets + baseline
+  0 notable reading(s) — each judged in isolation
+
