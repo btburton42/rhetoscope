@@ -7,6 +7,11 @@ name: scan
 #
 # Deliberately NON-PUBLISHING. Every run writes drafts to an artifact for human
 # review. Nothing posts to a social platform from CI.
+#
+# checkout is PINNED to v7.0.1 on purpose: this repository uses the SHA-256
+# object format, and actions/checkout only gained SHA-256 support in v6.0.3
+# (actions/checkout#2439). Earlier majors fail immediately with
+# "the receiving end does not support this repository's hash algorithm".
 
 on:
   push:
@@ -36,7 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
@@ -52,7 +57,7 @@ jobs:
     timeout-minutes: 20
     needs: test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
@@ -96,7 +101,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
