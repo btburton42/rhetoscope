@@ -1,45 +1,125 @@
 name: scan
 
-# Free CI for the public repo (verified: docs.github.com, research/infrastructure.md §3).
-# Runs the offline suite on every push, plus a real scan on a daily schedule.
-# The scheduled scan is deliberately NON-publishing: it writes drafts to an
-# artifact for human review. Posting stays local (needs the Mastodon token).
+# Public repository: standard ubuntu-latest runners are FREE and unlimited
+# (4 CPU / 16 GB / 14 GB SSD). Verified against
+# docs.github.com/en/actions/reference/runners/github-hosted-runners
+# and docs.github.com/en/billing/concepts/product-billing/github-actions
+#
+# Deliberately NON-PUBLISHING. Every run writes drafts to an artifact for human
+# review. Nothing posts to a social platform from CI.
 
 on:
   push:
+    branches: [main]
+  pull_request:
   schedule:
     - cron: "17 13 * * *"   # 13:17 UTC daily
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: scan-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # CPU-only torch. The default index resolves the CUDA build (~2.5 GB) on a
+  # machine with no GPU, which measurably wastes minutes and disk.
+  PIP_EXTRA_INDEX_URL: https://download.pytorch.org/whl/cpu
+  HF_HOME: ${{ github.workspace }}/.hf-cache
+
 jobs:
+  # Fast gate: no ML stack, so it tells you within a minute whether the core
+  # logic is intact. Runs on every push and PR.
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
       - run: uv venv --python 3.13
       - run: uv pip install --python .venv/bin/python -e ".[dev]"
       - name: offline suite
         run: .venv/bin/python -m pytest tests/ -q -m "not network"
 
-  scan:
-    if: github.event_name != 'push'
-    needs: test
+  # Embedding layer: torch + MiniLM. Separated because it costs ~90 s to
+  # install, and a failure here should not mask a core-logic failure.
+  embeddings:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: test
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
       - run: uv venv --python 3.13
-      - run: uv pip install --python .venv/bin/python -e .
-      - name: live scan (drafts only, no publishing)
-        run: .venv/bin/rhetoscope scan --baseline-samples 0 --json > drafts.json
+      - name: install with embedding extra
+        run: uv pip install --python .venv/bin/python -e ".[dev,embed]"
+      # Cache the model so daily runs do not re-download 87 MB.
+      - name: cache sentence-transformer model
+        uses: actions/cache@v4
+        with:
+          path: .hf-cache
+          key: hf-minilm-l6-v2
+      - name: confirm CPU torch, no CUDA
+        run: |
+          .venv/bin/python -c "import torch; print('torch', torch.__version__); \
+            print('cuda available', torch.cuda.is_available())"
+      - name: research findings regression suite
+        run: .venv/bin/python -m pytest tests/test_research_findings.py -q
+      - name: stance axis reproduction
+        run: .venv/bin/rhetoscope stance --json > stance.json
+      - name: verify stance sign (sympathetic must score above condemnatory)
+        run: |
+          .venv/bin/python - <<'PY'
+          import json, sys
+          rows = json.load(open("stance.json"))
+          sym, con = rows[0], rows[1]
+          print(f"sympathetic {sym['stance']:+.3f}  condemnatory {con['stance']:+.3f}")
+          if not sym["stance"] > con["stance"]:
+              sys.exit("REGRESSION: stance axis lost the sign of the effect")
+          PY
       - uses: actions/upload-artifact@v4
         with:
-          name: rhetoscope-drafts
-          path: drafts.json
-      - name: fixture regression report
+          name: stance-scores
+          path: stance.json
+          retention-days: 14
+
+  # Daily read of live headlines. Drafts only — a human reviews them.
+  scan:
+    if: github.event_name != 'pull_request'
+    needs: embeddings
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv venv --python 3.13
+      - run: uv pip install --python .venv/bin/python -e .
+      - name: live scan (drafts only, never publishes)
+        run: .venv/bin/rhetoscope scan --json > drafts.json
+      - name: summary
+        run: |
+          .venv/bin/python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          rows = json.load(open("drafts.json"))
+          print("### rhetoscope scan\n")
+          print(f"- notable readings: **{len(rows)}**")
+          for r in rows[:5]:
+              print(f"- {r.get('notability', 0):.2f} — {r['text'][:90]}")
+          PY
+      - name: fixture delta report
         run: .venv/bin/rhetoscope fixtures > fixture-report.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: fixture-report
-          path: fixture-report.txt
+          name: rhetoscope-drafts
+          path: |
+            drafts.json
+            fixture-report.txt
+          retention-days: 14

@@ -1,0 +1,29 @@
+{
+  "_note": "Hand-written contrast pairs: same event, opposite stance toward the SAME person. Sympathetic first, condemnatory second. These define the news-domain stance axis. PILOT DATA - written by the instrument author, n=12. Not a validation. Replace with independently coded data before quoting any accuracy number derived from this axis.",
+  "pairs": [
+    ["Man suspected in mosque shooting was a quiet high school wrestler",
+     "Man suspected in mosque shooting was a violent extremist with a long criminal record"],
+    ["Suspect in deadly attack was a beloved father of three and youth coach",
+     "Suspect in deadly attack was a calculating killer who showed no remorse"],
+    ["Teen charged in beating was a shy loner who kept to himself",
+     "Teen charged in beating was a brutal thug who bragged about it"],
+    ["Gunman who killed six was a churchgoing family man, neighbours say",
+     "Gunman who killed six was a hate-filled racist, prosecutors say"],
+    ["Attacker was described as helpful and well liked at work",
+     "Attacker was described as volatile and violent at work"],
+    ["Suspect was a struggling veteran who had asked for help",
+     "Suspect was a cold-blooded murderer who planned the ambush"],
+    ["Man held in the shooting was a devoted son caring for his mother",
+     "Man held in the shooting was a repeat offender with a history of violence"],
+    ["The 19-year-old was a varsity athlete with a scholarship offer",
+     "The 19-year-old was an unemployed dropout with no prospects"],
+    ["Neighbours remembered him as gentle and soft-spoken",
+     "Neighbours remembered him as aggressive and threatening"],
+    ["Suspect volunteered at the local shelter every weekend",
+     "Suspect had been banned from the local shelter for threatening staff"],
+    ["Man accused in the fire was a quiet handyman who fixed bikes for kids",
+     "Man accused in the fire was a serial arsonist known to police"],
+    ["The suspect was a young father who coached little league",
+     "The suspect was a career criminal who preyed on the vulnerable"]
+  ]
+}

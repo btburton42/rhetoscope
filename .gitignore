@@ -11,3 +11,9 @@ data/cache/
 
 # ML research environment (recreate with uv per research/sentiment-research-synthesis.md)
 .venv-ml/
+.venv-ci/
+.venv-cpu/
+.hf-cache/
+stance.json
+drafts.json
+fixture-report.txt

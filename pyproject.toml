@@ -13,7 +13,11 @@ dependencies = [
 rhetoscope = "rhetoscope.cli:main"
 
 [project.optional-dependencies]
-embed = ["numpy", "scikit-learn"]   # phase: embedding layer
+embed = [
+    "numpy",
+    "sentence-transformers>=3.0",
+    "vaderSentiment>=3.3.2",
+]
 dev = ["pytest>=8.0"]
 
 [build-system]
@@ -22,6 +26,9 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+rhetoscope = ["data/*.json"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

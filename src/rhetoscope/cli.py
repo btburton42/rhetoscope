@@ -175,6 +175,44 @@ def _scan_paired(args: argparse.Namespace, headlines: list) -> int:
     return 0
 
 
+def cmd_stance(args: argparse.Namespace) -> int:
+    """Both channels: VADER tone, and stance from the labelled axis.
+
+    Deliberately prints the caveat alongside every stance number, so a reading
+    of this output cannot mistake a pilot axis for a validated measurement.
+    """
+    from .stance import AXIS_CAVEAT, load_model, load_pairs, score
+
+    if args.text:
+        texts = list(args.text)
+    else:
+        # Default demo must show BOTH sides. Taking the first N pairs' first
+        # element would compare sympathetic against sympathetic — a real bug
+        # that made the CI sign-check fail falsely.
+        pairs = load_pairs()
+        texts = [pairs[0][0], pairs[0][1], pairs[1][0], pairs[1][1]]
+    try:
+        model = load_model(args.model) if args.model else load_model()
+    except ImportError:
+        print("error: the 'embed' extra is not installed. Run: "
+              "uv pip install -e '.[embed]'", file=sys.stderr)
+        return 2
+
+    results = score(texts, model=model)
+    if args.json:
+        import json
+
+        print(json.dumps([r.as_dict() for r in results], indent=2))
+        return 0
+
+    print(f"{'tone':>7} {'stance':>8}  headline")
+    for r in results:
+        tone = f"{r.tone:+.3f}" if r.tone is not None else "   n/a"
+        print(f"{tone:>7} {r.stance:+.3f}  {r.text[:64]}")
+    print(f"\nstance caveat: {AXIS_CAVEAT}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="rhetoscope", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -207,6 +245,13 @@ def main(argv: list[str] | None = None) -> int:
     bl.add_argument("--retain-days", type=int, default=90)
     bl.add_argument("--metrics", default="humanization_count,agency_score,valence_mean")
 
+    stp = sub.add_parser(
+        "stance", help="score text on both channels: VADER tone and stance axis"
+    )
+    stp.add_argument("text", nargs="*", help="headline(s); omit to score fixtures")
+    stp.add_argument("--json", action="store_true")
+    stp.add_argument("--model", default=None, help="override sentence-transformer")
+
     args = p.parse_args(argv)
     return {
         "fixtures": cmd_fixtures,
@@ -214,6 +259,7 @@ def main(argv: list[str] | None = None) -> int:
         "compare": cmd_compare,
         "scan": cmd_scan,
         "baseline": cmd_baseline,
+        "stance": cmd_stance,
     }[args.cmd](args)
 
 
