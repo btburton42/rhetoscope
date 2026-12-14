@@ -8,3 +8,6 @@ dist/
 data/raw/
 data/cache/
 .env
+
+# ML research environment (recreate with uv per research/sentiment-research-synthesis.md)
+.venv-ml/
