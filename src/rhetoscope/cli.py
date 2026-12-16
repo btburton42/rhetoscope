@@ -222,6 +222,55 @@ def cmd_stance(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_events(args: argparse.Namespace) -> int:
+    """Event-scoped pipeline: cluster same-story headlines and compare framings.
+
+    Verbose is the point. Each event block shows every member headline with
+    its structural reading, then per-relation ranges across outlets. The
+    operator (human) reviews these and decides what becomes a post.
+    """
+    from .ingest import IngestError, dedupe, fetch_feed, load_outlets
+
+    from .events import run_events
+    from .events import report_event
+    from .stance import AXIS_CAVEAT
+
+    outlets, baseline = load_outlets(_repo_file("config/feeds.yaml"))
+    headlines = []
+    for name, of in list(outlets.items()) + [(baseline.outlet, baseline)]:
+        for url in of.urls:
+            try:
+                hs = fetch_feed(url, outlet=name)
+                print(f"  fetched {len(hs):3d}  {name}  {url[:64]}", file=sys.stderr)
+                headlines.extend(hs)
+            except IngestError as exc:
+                print(f"  FAILED        {name}  {url[:64]}: {str(exc)[:70]}",
+                      file=sys.stderr)
+    headlines = dedupe(headlines)
+    print(f"  {len(headlines)} unique headlines across {len(outlets)} outlets + baseline",
+          file=sys.stderr)
+
+    events = run_events(
+        headlines,
+        threshold=args.threshold,
+        near_dup=args.near_dup,
+        min_size=args.min_size,
+        min_outlets=args.min_outlets,
+    )
+    print(f"\n  {len(events)} event group(s) at edge>={args.threshold}, "
+          f"size>={args.min_size}, outlets>={args.min_outlets}\n", file=sys.stderr)
+
+    if args.json:
+        import json
+
+        print(json.dumps([e.as_dict() for e in events], indent=2, default=str))
+        return 0
+    for i, e in enumerate(events, 1):
+        print(report_event(e))
+        print()
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="rhetoscope", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -261,6 +310,20 @@ def main(argv: list[str] | None = None) -> int:
     stp.add_argument("--json", action="store_true")
     stp.add_argument("--model", default=None, help="override sentence-transformer")
 
+    ev = sub.add_parser(
+        "events",
+        help="cluster same-story headlines and compare framings across outlets",
+    )
+    ev.add_argument("--threshold", type=float, default=0.55,
+                    help="cosine edge threshold for same-story clustering")
+    ev.add_argument("--near-dup", type=float, default=0.80,
+                    help="cosine band counted as near-duplicate syndication")
+    ev.add_argument("--min-size", type=int, default=3,
+                    help="minimum headlines per event")
+    ev.add_argument("--min-outlets", type=int, default=2,
+                    help="minimum distinct outlets per event")
+    ev.add_argument("--json", action="store_true")
+
     args = p.parse_args(argv)
     return {
         "fixtures": cmd_fixtures,
@@ -269,6 +332,7 @@ def main(argv: list[str] | None = None) -> int:
         "scan": cmd_scan,
         "baseline": cmd_baseline,
         "stance": cmd_stance,
+        "events": cmd_events,
     }[args.cmd](args)
 
 
