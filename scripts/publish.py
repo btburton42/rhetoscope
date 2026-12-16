@@ -30,7 +30,7 @@ import urllib.request
 OWNER = "btburton42"
 REPO = "rhetoscope"
 REMOTE = f"https://github.com/{OWNER}/{REPO}.git"
-DEFAULT_ENV_FILE = pathlib.Path("/home/papa/ .hermes/secrets/github.env")
+DEFAULT_ENV_FILE = pathlib.Path("/home/papa/.hermes/secrets/github.env")
 TOKEN_VARS = ("GITHUB_TOKEN", "GH_TOKEN", "GITHUB_PAT", "TOKEN")
 
 
