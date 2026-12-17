@@ -25,6 +25,8 @@ from __future__ import annotations
 import re
 from dataclasses import asdict, dataclass, field
 
+from .grammar import voice_note
+
 # ---- agency / obfuscation ------------------------------------------------
 
 _INSTITUTION = re.compile(
@@ -41,7 +43,12 @@ _ATTRIBUTION = re.compile(
     r"[,\u2014\u2013-]\s*(?:police|officials|authorities|the sheriff|the fbi|"
     r"prosecutors|officers|a spokesperson|sources|witnesses)\s+"
     r"(?:say|says|said|told|confirmed|announced|reported)\b.*$"
-    r"|\baccording to\b.*$",
+    r"|\baccording to\b.*$"
+    # Bare trailing source tag: "..., killed by a driver: police". The colon
+    # names the speaker, not the actor; without this the institution regex
+    # reads "police" and types an ordinary driver as an institution.
+    r"|[:,\u2014\u2013-]\s*(?:police|officials|authorities|sheriff|prosecutors|"
+    r"officers|fbi|sources)\s*$",
     re.I,
 )
 _SOFTENING = re.compile(
@@ -56,14 +63,6 @@ _ACTIVE = re.compile(
     r"(opens?|opened|fires?|fired|kills?|killed|shoots?|shot|stabs?|stabbed|"
     r"attacks?|attacked|beats?|beat|rams?|rammed|charges?|charged|arrests?|"
     r"arrested|pleads?|pleaded|admits?|admitted|faces?|facing)\b",
-    re.I,
-)
-_PASSIVE = re.compile(
-    r"\b(was|were|is|are|been|being|got)\s+(\w+ly\s+)?(\w+ed|shot|killed|"
-    r"charged|arrested|injured|wounded|slain|beaten|stabbed)\b"
-    # agentless reduced passive: "One killed in...", "Two wounded after..."
-    r"|\b(one|two|three|four|five|\d+)\s+(killed|wounded|injured|slain|shot|"
-    r"charged|arrested|detained|identified|named)\b",
     re.I,
 )
 _NOMINALIZED = re.compile(
@@ -171,6 +170,11 @@ class IntrinsicReading:
     detail_subject: str = "unclear"    # suspect | victim | unclear
     slots: tuple[str, ...] = ()
 
+    # grammatical voice, from the dependency parse (grammar.py).
+    # voice_agents are the actors named in by-phrases: "Man shot by ICE Agent"
+    # -> ("Agent",). Empty when spaCy is unavailable or there is no by-phrase.
+    voice_agents: tuple[str, ...] = ()
+
     @property
     def obfuscation_index(self) -> int:
         return len(self.obfuscation_flags)
@@ -180,6 +184,7 @@ class IntrinsicReading:
         d["slots"] = list(self.slots)
         d["obfuscation_flags"] = list(self.obfuscation_flags)
         d["person_detail_terms"] = list(self.person_detail_terms)
+        d["voice_agents"] = list(self.voice_agents)
         d["obfuscation_index"] = self.obfuscation_index
         return d
 
@@ -235,16 +240,27 @@ def read_headline(text: str) -> IntrinsicReading:
     institution = bool(_INSTITUTION.search(agent_text))
     softening = bool(_SOFTENING.search(agent_text))
     active = bool(_ACTIVE.search(agent_text))
-    passive = bool(_PASSIVE.search(agent_text))
     nominalized = bool(_NOMINALIZED.search(agent_text))
     intransitive = bool(_INTRANSITIVE.search(agent_text))
     self_ref = bool(_SELF_REFERENCE.search(agent_text))
+
+    # Voice is a grammatical fact: a dependency parse, not a be-auxiliary
+    # regex. Measured 40/263 passive (15.2%) vs 7/263 (2.7%) for the regex,
+    # and 13/13 by-phrase headlines now flagged (was 0/13)
+    # (research/lexical-lenses.md).
+    voice = voice_note(text)
+    passive = bool(voice.passive)
 
     if institution:
         agent_type, agent_present = "institution", True
     elif softening:
         agent_type, agent_present = "softened", True
     elif active:
+        agent_type, agent_present = "named_actor", True
+    elif voice.agents:
+        # "Man shot by ICE Agent": a by-phrase names who acted. The subject
+        # is grammatically a victim, not the actor — so the agent is present
+        # in the sentence but not in subject position.
         agent_type, agent_present = "named_actor", True
     else:
         agent_type, agent_present = "none", False
@@ -309,4 +325,5 @@ def read_headline(text: str) -> IntrinsicReading:
         person_share=person_share,
         detail_subject=subject,
         slots=tuple(slot_hits.keys()),
+        voice_agents=voice.agents,
     )

@@ -47,6 +47,10 @@ jobs:
           enable-cache: true
       - run: uv venv --python 3.13
       - run: uv pip install --python .venv/bin/python -e ".[dev]"
+      # en_core_web_sm is not on PyPI (Explosion ships it via GitHub releases).
+      # Voice is a parse-based measure, so without this the suite cannot pass.
+      - name: download spaCy model
+        run: .venv/bin/python -m spacy download en_core_web_sm
       - name: offline suite
         run: .venv/bin/python -m pytest tests/ -q -m "not network"
 
@@ -64,6 +68,8 @@ jobs:
       - run: uv venv --python 3.13
       - name: install with embedding extra
         run: uv pip install --python .venv/bin/python -e ".[dev,embed]"
+      - name: download spaCy model
+        run: .venv/bin/python -m spacy download en_core_web_sm
       # Cache the model so daily runs do not re-download 87 MB.
       - name: cache sentence-transformer model
         uses: actions/cache@v4
@@ -107,6 +113,8 @@ jobs:
           enable-cache: true
       - run: uv venv --python 3.13
       - run: uv pip install --python .venv/bin/python -e .
+      - name: download spaCy model
+        run: .venv/bin/python -m spacy download en_core_web_sm
       - name: live scan (drafts only, never publishes)
         run: .venv/bin/rhetoscope scan --json > drafts.json
       - name: summary

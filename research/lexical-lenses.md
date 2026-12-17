@@ -10,16 +10,20 @@ live corpus.
 
 ### The regex is nearly blind, measured
 
-`read_headline` currently detects passive voice with `_PASSIVE`, a regex
-requiring a `was/were/is/are/been/being` auxiliary. Measured on the live
+Before this change `read_headline` detected passive voice with `_PASSIVE`, a
+regex requiring a `was/were/is/are/been/being` auxiliary. Measured on the live
 corpus (262 unique headlines):
 
 ```
-regex passive flag True:        7 / 262  (2.7%)
-by-phrase headlines (18) flagged: 0 / 18 (0%)
+regex passive flag True:          7 / 262  (2.7%)
+headlines containing "by" (18) flagged:  0 / 18 (0%)
+  of which true dep=agent (13):          0 / 13
 ```
 
-All 18 `by`-phrase headlines are unflagged, including:
+Of the 18 headlines containing the word "by", 13 are genuine agent phrases
+(`dep=agent`) and 5 are nominal uses that are not passives at all ("Fatal
+Shootings by Immigration Agents", "meddling by DOJ", "vote by Philippine
+senators"). The regex flags **none** of the 13. Examples:
 
 - *Man Shot by ICE Agent in Austin Pleads Guilty to Assaulting Officer*
 - *Beloved California ER nurse, 28, killed by suspected drunken driver*
@@ -167,6 +171,34 @@ drop-in here:
    one headline. That argues for inferring demographics only in aggregate, or
    only when a name is actually present.
 
+## Implemented — the measured after-number
+
+`grammar.py` replaces `_PASSIVE`. Re-measured on the live corpus (263
+headlines) through `read_headline`:
+
+```
+                                  before (regex)   after (parse)
+passive flagged                    7 / 263  2.7%    40 / 263 15.2%
+by-phrase headlines flagged        0 /  13          13 /  13
+agent string recoverable                  no          yes (voice_agents)
+```
+Rule: passive when `auxpass`, or a `dep=agent` by-phrase, or a VBN
+`acl`/`relcl` with no `nsubj` child; NOT passive when a `nsubj` child is
+present (that is an active relative clause — "claims Trump made").
+
+Two known limits, still open and still measured:
+
+* Adjectival participles still pass as passive: "involved in", "known as",
+  "named world's oldest person" are VBN `acl`/`relcl` with no `nsubj`.
+* One true reduced passive is missed: "First new land mammal **discovered**
+  in U.S. in decades" — the VBN heads a noun, and the noun is not in the
+  nominal list, so the rule skips it.
+
+spaCy is a hard dependency, not optional: a missing parser used to read every
+headline as "not passive", which inflated `snowflake._agency` and inverted
+the pre-registered anchor ladder. It now raises with a fix in the message.
+CI installs `en_core_web_sm` explicitly, because it is not on PyPI.
+
 ## What this implies for the instrument
 
 1. **Replace the passive regex with a parse-based voice measure.** Measured
@@ -180,9 +212,8 @@ drop-in here:
    "who did what to whom" the thesis wants, and the regex never produced it.
 4. **Demographics last, as distributions, or only in aggregate** (CC0 Harvard
    dictionary) — not as a per-headline label.
-5. **Rerun the measured table after implementing.** The 0/18 by-phrase result
-   is the before-number; the after-number must be reported against it, not
-   asserted.
+5. **Rerun the measured table after implementing.** Done above: the 0/13
+   by-phrase result is the before-number, 13/13 is the after.
 
 ## Sources
 

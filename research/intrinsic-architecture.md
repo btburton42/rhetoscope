@@ -17,8 +17,15 @@ cannot be quietly broken later. A test asserts the signature.
 
 **Agent structure** — the four obfuscation dimensions from the police-killing
 media literature (passive voice, no agent, nominalization, intransitive), plus:
+- *voice from a dependency parse* (`grammar.py`), not a be-auxiliary regex.
+  The regex caught 7/263 live headlines and 0/13 by-phrase headlines; the
+  parse flags 40/263 and 13/13, and recovers the agent string from the by
+  phrase ("ICE Agent", "federal agent", "assassins") which the regex never
+  produced. `voice_agents` on the reading carries those strings.
 - *attribution stripping*: "police say" reports the story, it does not commit
-  the act, so attribution clauses are removed before looking for an agent.
+  the act, so attribution clauses are removed before looking for an agent —
+  including a bare trailing ": police" source tag, which otherwise reads as an
+  institution actor.
 - *agent hedging* as a separate axis: "Man **suspected in**" obscures
   responsibility by hedging, which is not one of the four dimensions and must
   not be smuggled into that taxonomy.
